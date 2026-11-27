@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 
 from weather_analytics.bot.constants import (
+    FORECAST_NUMBER_WORDS,
     LEAP_REFERENCE_YEAR,
     WEEK_FORECAST_DAYS,
 )
@@ -313,13 +314,26 @@ def extract_city(lowered: str) -> str | None:
 def extract_forecast_days(lowered: str) -> int | None:
     """Определяет количество дней многодневного прогноза.
 
+    Поддерживает числа, записанные цифрами и словами
+    на русском и английском языках.
+
     Возвращает запрошенное число без ограничения семью днями.
     Проверка допустимого диапазона выполняется сервисом.
     """
     match = FORECAST_DAYS.search(lowered)
 
     if match:
-        return int(match.group(1))
+        value = match.group(1).casefold()
+
+        # Если число записано цифрами, преобразуем его в int.
+        # Например, «3 дня» или «7 days».
+        if value.isdecimal():
+            return int(value)
+
+        # Если число записано словами, получаем его
+        # числовое значение из справочника констант.
+        # Например, «три» → 3, «seven» → 7.
+        return FORECAST_NUMBER_WORDS.get(value)
 
     if WEEK_PERIOD.search(lowered):
         return WEEK_FORECAST_DAYS
@@ -387,8 +401,11 @@ def parse_query(text: str) -> WeatherQuery:
         else:
             forecast_days = extract_forecast_days(lowered)
 
-            if WEEK_PERIOD.search(lowered):
+            # Недельный прогноз определяется независимо
+            # от способа записи числа: «7», «семь», «seven».
+            if WEEK_PERIOD.search(lowered) or forecast_days == WEEK_FORECAST_DAYS:
                 period = 'week'
+
             elif forecast_days is not None:
                 period = 'days'
 

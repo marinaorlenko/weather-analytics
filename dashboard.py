@@ -127,46 +127,11 @@ city_ids = sorted(
 )
 
 # ---------------------------------------------------------
-# Выбор города
-# ---------------------------------------------------------
-
-if 'current_city_id' not in st.session_state:
-    st.session_state.current_city_id = city_ids[0]
-
-selected_city_id = st.sidebar.selectbox(
-    translate('city', language),
-    options=city_ids,
-    index=(
-        city_ids.index(st.session_state.current_city_id)
-        if st.session_state.current_city_id in city_ids
-        else 0
-    ),
-    format_func=lambda city_id: city_name(
-        city_records[city_id]['name'],
-        city_records[city_id]['country'],
-        language,
-    ),
-    key=f'selected_city_{language}',
-)
-
-st.session_state.current_city_id = selected_city_id
-
-selected_city = city_records[selected_city_id]
-city_timezone = selected_city['timezone']
-
-city_label = city_name(
-    selected_city['name'],
-    selected_city['country'],
-    language,
-)
-
-st.subheader(city_label)
-st.caption(f'{translate("timezone", language)}: {city_timezone}')
-
-# ---------------------------------------------------------
 # Переключатель разделов
 # ---------------------------------------------------------
 
+# Сначала определяем активный раздел, чтобы отображать
+# только необходимые для него элементы управления.
 page_options = {
     'history': translate('history_tab', language),
     'forecast': translate('forecast_tab', language),
@@ -184,24 +149,63 @@ selected_page = st.segmented_control(
 )
 
 # ---------------------------------------------------------
-# Отображаем только активный раздел
+# История и прогноз: выбор одного города
 # ---------------------------------------------------------
 
-if selected_page == 'history':
-    render_history_tab(
-        selected_city_id=selected_city_id,
-        city_timezone=city_timezone,
-        language=language,
+if selected_page in ('history', 'forecast'):
+    # Храним идентификатор отдельно от ключа виджета,
+    # чтобы сохранять город при смене языка и раздела.
+    if st.session_state.get('current_city_id') not in city_ids:
+        st.session_state.current_city_id = city_ids[0]
+
+    selected_city_id = st.sidebar.selectbox(
+        translate('city', language),
+        options=city_ids,
+        index=city_ids.index(st.session_state.current_city_id),
+        format_func=lambda city_id: city_name(
+            city_records[city_id]['name'],
+            city_records[city_id]['country'],
+            language,
+        ),
+        key=f'selected_city_{language}',
     )
 
-elif selected_page == 'forecast':
-    render_forecast_tab(
-        selected_city_id=selected_city_id,
-        city_timezone=city_timezone,
-        language=language,
+    st.session_state.current_city_id = selected_city_id
+
+    selected_city = city_records[selected_city_id]
+    city_timezone = selected_city['timezone']
+
+    city_label = city_name(
+        selected_city['name'],
+        selected_city['country'],
+        language,
     )
+
+    st.subheader(city_label)
+    st.caption(f'{translate("timezone", language)}: {city_timezone}')
+
+    # Отображаем только выбранный раздел.
+    if selected_page == 'history':
+        render_history_tab(
+            selected_city_id=selected_city_id,
+            city_timezone=city_timezone,
+            language=language,
+        )
+
+    else:
+        render_forecast_tab(
+            selected_city_id=selected_city_id,
+            city_timezone=city_timezone,
+            language=language,
+        )
+
+# ---------------------------------------------------------
+# Сравнение: выбор двух городов
+# ---------------------------------------------------------
 
 elif selected_page == 'comparison':
+    # Страница сравнения самостоятельно создаёт селекторы
+    # двух городов и периода наблюдений.
     render_comparison_tab(
         comparison_tab=st.container(),
         city_ids=city_ids,
